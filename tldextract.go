@@ -166,26 +166,23 @@ func (extract *TLDExtract) extractTld(url string) (domain, tld string) {
 
 func (extract *TLDExtract) getTldIndex(labels []string) (int, bool) {
 	t := extract.rootNode
-	parentValid := false
+	best := -1
 	for i := len(labels) - 1; i >= 0; i-- {
-		lab := labels[i]
-		n, found := t.matches[lab]
-		_, starfound := t.matches["*"]
-
-		switch {
-		case found && !n.ExceptRule:
-			parentValid = n.ValidTld
-			t = n
-		// Found an exception rule
-		case found:
-			fallthrough
-		case parentValid:
+		n, found := t.matches[labels[i]]
+		if found && n.ExceptRule {
 			return i + 1, true
-		case starfound:
-			parentValid = true
-		default:
-			return -1, false
 		}
+		// Keep the wildcard as a fallback while following a more specific rule.
+		if _, wildcard := t.matches["*"]; wildcard || (found && n.ValidTld) {
+			best = i
+		}
+		if !found {
+			break
+		}
+		t = n
+	}
+	if best > 0 {
+		return best, true
 	}
 	return -1, false
 }
